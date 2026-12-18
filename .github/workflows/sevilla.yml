@@ -64,15 +64,20 @@ jobs:
 
       # GitHub uspava botove u repozitorijima bez promjena 60 dana.
       # Jednom u 25 dana bot napravi praznu promjenu da ostane budan.
+      # Gleda najnovije stanje repozitorija, pa dvije smjene ne rade isto,
+      # a odbijen pokušaj (druga smjena je već odradila održavanje) nije greška.
       - name: Održavanje (sprječava uspavljivanje)
         if: ${{ always() && !inputs.test }}
+        continue-on-error: true
         run: |
-          last=$(git log -1 --format=%ct)
+          git fetch -q --depth=1 origin "${{ github.ref_name }}" || exit 0
+          last=$(git log -1 --format=%ct FETCH_HEAD)
           if [ $(( ($(date +%s) - last) / 86400 )) -ge 25 ]; then
+            git checkout -q FETCH_HEAD
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit --allow-empty -m "Održavanje: bot je budan"
-            git push
+            git commit -q --allow-empty -m "Održavanje: bot je budan"
+            git push -q origin "HEAD:${{ github.ref_name }}" || echo "Održavanje je već obavila druga smjena."
           fi
 
       - name: Upozori u Slacku ako je nešto pošlo po zlu
